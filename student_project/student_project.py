@@ -1,146 +1,172 @@
 # student_project/student_project.py
 """
-Student starter (broken by design) for CS4100/5100 Phase 1.
-This file is intentionally TODO-heavy. Students must implement the functions
-below to pass the tests.
+CS4100/5100 Phase 1: Student Success Prediction.
 
-Design goals:
-- Clear error messages (NotImplementedError) instead of silent wrong types.
-- Helpful guidance in docstrings about expected behavior.
-- Safe to import (no heavy compute at import time).
+Predicts at_risk = 1 if final grade G3 < 10, else 0.
 """
 
 from pathlib import Path
-import os
-import pandas as pd
-import numpy as np
 from collections import Counter
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import GradientBoostingClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+RANDOM_STATE = 42
+GRADE_COLS = ["G1", "G2", "G3"]
+
 
 # -------------------------
 # Section A: Data Loading
 # -------------------------
 def load_data(path=None):
-    """
-    Load the student dataset.
-
-    Behavior expected by autograder / tests:
-    - If path is None:
-        prefer "student-mat-mini.csv" in repo root (fast), else
-        prefer "datasets/student-mat-mini.csv", else
-        fall back to "datasets/student-mat.csv" or "student-mat.csv".
-    - Return: pandas.DataFrame
-
-    NOTE TO STUDENTS: Implement this to read CSV using the correct separator
-    (UCI full dataset uses ';'). If you don't have the full dataset locally,
-    run the provided generator script to create the mini CSV.
-
-    Currently this function is left as a TODO for you to implement.
-    """
-    # Helpful explicit error rather than returning None
-    # Students should implement the loading logic described above.
-    raise NotImplementedError(
-        "load_data() is not implemented. Please load 'student-mat-mini.csv' (repo root) "
-        "or 'datasets/student-mat-mini.csv' and return a pandas DataFrame. "
-        "See scripts/generate_mini_dataset.py for generating the mini CSV."
-    )
+    """Load the student dataset as a pandas DataFrame, auto-detecting the separator."""
+    if path is None:
+        candidates = [
+            REPO_ROOT / "student-mat-mini.csv",
+            REPO_ROOT / "datasets" / "student-mat-mini.csv",
+            REPO_ROOT / "datasets" / "student-mat.csv",
+            REPO_ROOT / "student-mat.csv",
+        ]
+        path = next((p for p in candidates if p.exists()), None)
+        if path is None:
+            raise FileNotFoundError("No student-mat CSV found in the repo root or datasets/.")
+    with open(path, encoding="utf-8") as f:
+        header = f.readline()
+    sep = ";" if ";" in header else ","
+    return pd.read_csv(path, sep=sep)
 
 
 # -------------------------
 # Section B: Exploratory / Preprocessing helpers
 # -------------------------
 def summary_stats():
-    """
-    Return a dictionary of summary statistics, e.g.:
-        {"mean_G3": ..., "median_absences": ...}
-
-    TODO: implement using load_data().
-    """
-    raise NotImplementedError("summary_stats() not implemented. Compute mean_G3 and median_absences.")
+    """Return summary statistics: mean of G3 and median of absences."""
+    df = load_data()
+    return {
+        "mean_G3": float(df["G3"].mean()),
+        "median_absences": float(df["absences"].median()),
+    }
 
 
 def compute_correlations():
-    """
-    Compute and return a pandas DataFrame of correlations (df.corr()) for numeric columns.
-
-    TODO: implement using load_data().
-    """
-    raise NotImplementedError("compute_correlations() not implemented. Return df.corr(numeric_only=True).")
+    """Return the correlation matrix of the numeric columns."""
+    return load_data().corr(numeric_only=True)
 
 
 def preprocess_data(df):
     """
-    Preprocess the provided DataFrame and return a processed DataFrame ready for modeling.
-
-    Expected contract (must meet autograder checks):
-    - Create target column 'at_risk' as: (df['G3'] < 10).astype(int)
-    - Drop grade columns (G1, G2, G3) from the feature matrix to avoid leakage
-    - Encode categorical variables (one-hot or similar) so NO object dtypes remain
-    - Impute missing values
-    - Scale numeric columns to [0,1] range
-    - Return a pandas DataFrame that includes 'at_risk' and only numeric columns otherwise
-
-    NOTE: Tests assert target is exactly (G3 < 10) and will fail if you change it.
+    Build the modeling table: impute missing values, one-hot encode categoricals,
+    scale numeric columns to [0, 1], drop grade columns (leakage), and add at_risk.
     """
-    raise NotImplementedError("preprocess_data(df) not implemented. See docstring for expected contract.")
+    y = (df["G3"] < 10).astype(int).reset_index(drop=True)
+    features = df.drop(columns=GRADE_COLS + ["at_risk"], errors="ignore").reset_index(drop=True)
+
+    for col in features.columns:
+        if not pd.api.types.is_numeric_dtype(features[col]):
+            features[col] = features[col].fillna(features[col].mode().iloc[0])
+        else:
+            features[col] = features[col].fillna(features[col].median())
+
+    features = pd.get_dummies(features, drop_first=True, dtype=int)
+
+    numeric = features.select_dtypes(include=np.number).columns
+    mins = features[numeric].min()
+    spans = (features[numeric].max() - mins).replace(0, 1)
+    features[numeric] = (features[numeric] - mins) / spans
+
+    features["at_risk"] = y
+    return features
 
 
 # -------------------------
-# Section B: Gradient Boosting Pipeline (Broken starter)
+# Section B: Gradient Boosting Pipeline
 # -------------------------
 def train_gb_pipeline(X_train=None, y_train=None):
-    """
-    Build and fit a sklearn Pipeline that includes:
-      ("preprocessor", ColumnTransformer(...)) and ("classifier", GradientBoostingClassifier)
-
-    - Must return a fitted sklearn-like pipeline with .predict() and preferably .predict_proba()
-    - Tests expect a named step "preprocessor" to exist (if you return a Pipeline)
-
-    TODO: implement. The starter returns an unfitted pipeline / raises if sklearn is missing.
-    """
-    try:
-        from sklearn.pipeline import Pipeline
-        from sklearn.ensemble import GradientBoostingClassifier
-    except Exception:
-        raise NotImplementedError("sklearn not available in the environment; install dependencies.")
-
-    # Intentionally bare-bones pipeline (not fitted) so students must build preprocessor + fit
-    model = Pipeline([("classifier", GradientBoostingClassifier())])
-    # The correct implementation should construct and include a named "preprocessor"
-    # and call model.fit(X_train, y_train) before returning.
-    raise NotImplementedError(
-        "train_gb_pipeline() not implemented. Build a pipeline with a 'preprocessor' step and fit it."
-    )
+    """Fit a Pipeline of a median imputer ("preprocessor") and a GradientBoostingClassifier."""
+    model = Pipeline([
+        ("preprocessor", SimpleImputer(strategy="median")),
+        ("classifier", GradientBoostingClassifier(random_state=RANDOM_STATE)),
+    ])
+    model.fit(X_train, y_train)
+    return model
 
 
 # -------------------------
-# Section C: Random Forest (From Scratch) skeleton
+# Section C: Random Forest (From Scratch)
 # -------------------------
+def _gini(y):
+    _, counts = np.unique(y, return_counts=True)
+    p = counts / counts.sum()
+    return 1.0 - np.sum(p ** 2)
+
+
 class DecisionTree:
     def __init__(self, max_depth=None):
-        """
-        Simple DecisionTree skeleton. Students may implement any reasonable tree
-        representation (tuple/dict/class with 'predict' method).
-        """
         self.max_depth = max_depth
         self.tree = None
 
     def fit(self, X, y):
-        """Student: implement recursive split building and store in self.tree"""
-        raise NotImplementedError("DecisionTree.fit not implemented (student task)")
+        X = np.asarray(X, dtype=float)
+        y = np.asarray(y)
+        self.tree = self._build(X, y, depth=0)
+        return self
+
+    def _leaf(self, y):
+        return {"leaf": True, "label": Counter(y.tolist()).most_common(1)[0][0]}
+
+    def _build(self, X, y, depth):
+        if len(np.unique(y)) == 1 or (self.max_depth is not None and depth >= self.max_depth):
+            return self._leaf(y)
+        feature, threshold = self._best_split(X, y)
+        if feature is None:
+            return self._leaf(y)
+        mask = X[:, feature] <= threshold
+        return {
+            "leaf": False,
+            "feature": feature,
+            "threshold": threshold,
+            "left": self._build(X[mask], y[mask], depth + 1),
+            "right": self._build(X[~mask], y[~mask], depth + 1),
+        }
+
+    def _best_split(self, X, y):
+        """Pick the (feature, threshold) with the largest Gini impurity decrease."""
+        best_gain, best_feature, best_threshold = 0.0, None, None
+        parent = _gini(y)
+        n = len(y)
+        for feature in range(X.shape[1]):
+            column = X[:, feature]
+            thresholds = np.unique(np.quantile(column, np.linspace(0.05, 0.95, 10)))
+            for threshold in thresholds:
+                mask = column <= threshold
+                n_left = mask.sum()
+                if n_left == 0 or n_left == n:
+                    continue
+                child = (n_left / n) * _gini(y[mask]) + ((n - n_left) / n) * _gini(y[~mask])
+                gain = parent - child
+                if gain > best_gain:
+                    best_gain, best_feature, best_threshold = gain, feature, threshold
+        return best_feature, best_threshold
 
     def predict(self, X):
-        """Student: implement prediction traversal using self.tree"""
-        raise NotImplementedError("DecisionTree.predict not implemented (student task)")
+        if self.tree is None:
+            raise RuntimeError("DecisionTree must be fit before predict.")
+        X = np.asarray(X, dtype=float)
+        return np.array([self._predict_one(row) for row in X])
+
+    def _predict_one(self, row):
+        node = self.tree
+        while not node["leaf"]:
+            node = node["left"] if row[node["feature"]] <= node["threshold"] else node["right"]
+        return node["label"]
 
 
 class RandomForest:
     def __init__(self, n_estimators=10, max_depth=None, sample_size=None, random_state=42):
-        """
-        RandomForest skeleton (bagging). Students must implement fit/predict.
-        The autograder expects:
-         - fit(X, y): populates self.trees (list of DecisionTree instances)
-         - predict(X): returns a list/array of labels (same length as X)
-        """
         self.n_estimators = int(n_estimators)
         self.max_depth = max_depth
         self.sample_size = sample_size
@@ -148,9 +174,22 @@ class RandomForest:
         self.trees = []
 
     def fit(self, X, y):
-        """Student: implement bagging + DecisionTree training"""
-        raise NotImplementedError("RandomForest.fit not implemented (student task)")
+        X = np.asarray(X, dtype=float)
+        y = np.asarray(y)
+        n = len(y)
+        size = n if self.sample_size is None else min(int(self.sample_size), n)
+        rng = np.random.RandomState(self.random_state)
+        self.trees = []
+        for _ in range(self.n_estimators):
+            idx = rng.choice(n, size=size, replace=True)  # bootstrap sample
+            tree = DecisionTree(max_depth=self.max_depth)
+            tree.fit(X[idx], y[idx])
+            self.trees.append(tree)
+        return self
 
     def predict(self, X):
-        """Student: implement majority-vote across self.trees"""
-        raise NotImplementedError("RandomForest.predict not implemented (student task)")
+        if not self.trees:
+            raise RuntimeError("RandomForest must be fit before predict.")
+        X = np.asarray(X, dtype=float)
+        votes = np.array([tree.predict(X) for tree in self.trees])  # (n_estimators, n_rows)
+        return np.array([Counter(col.tolist()).most_common(1)[0][0] for col in votes.T])
