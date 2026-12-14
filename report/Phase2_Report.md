@@ -1,8 +1,10 @@
-# Phase 2 Report: Student At-Risk Prediction (CS5100, Solo Track)
+# Phase 2 Report: Student At-Risk Prediction (CS5100, Pair Project)
+
+**Team:** Sanket, Jinam
 
 ## 1. Overview
 
-Phase 1 built a preprocessing pipeline, a Gradient Boosting (GB) baseline, and a Random Forest written from scratch, all predicting `at_risk = 1 if G3 < 10`. Phase 2 extends that work on the **full UCI student-mat dataset (395 rows)**, as the instructions require. It adds four extensions worth **7 scope points** in total, against the 4 required for a solo project:
+Phase 1 built a preprocessing pipeline, a Gradient Boosting (GB) baseline, and a Random Forest written from scratch, all predicting `at_risk = 1 if G3 < 10`. Phase 2 extends that work on the **full UCI student-mat dataset (395 rows)**, as the instructions require. It adds four extensions worth **7 scope points** in total, which is the 7 required for a pair project:
 
 | Scope item | Points | Section |
 | --- | --- | --- |
