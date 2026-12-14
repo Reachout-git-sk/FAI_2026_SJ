@@ -177,6 +177,7 @@ class RandomForest:
         X = np.asarray(X, dtype=float)
         y = np.asarray(y)
         n = len(y)
+        self.classes_ = np.unique(y)
         size = n if self.sample_size is None else min(int(self.sample_size), n)
         rng = np.random.RandomState(self.random_state)
         self.trees = []
@@ -193,3 +194,11 @@ class RandomForest:
         X = np.asarray(X, dtype=float)
         votes = np.array([tree.predict(X) for tree in self.trees])  # (n_estimators, n_rows)
         return np.array([Counter(col.tolist()).most_common(1)[0][0] for col in votes.T])
+
+    def predict_proba(self, X):
+        """Fraction of trees voting for each class (columns follow self.classes_)."""
+        if not self.trees:
+            raise RuntimeError("RandomForest must be fit before predict_proba.")
+        X = np.asarray(X, dtype=float)
+        votes = np.array([tree.predict(X) for tree in self.trees])
+        return np.column_stack([(votes == c).mean(axis=0) for c in self.classes_])
