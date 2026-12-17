@@ -20,5 +20,5 @@ pip install -r requirements.txt
 ### To verify your work
 
 ```bash
-pytest tests/test_phase1_public.py
+pytest tests/test_phase_1.py
 ```

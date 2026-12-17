@@ -1,6 +1,6 @@
 # student_project/phase2.py
 """
-CS5100 Phase 2 (solo track, 4 scope points). Extensions layered on top of Phase 1:
+CS5100 Phase 2 (pair project, 7 scope points). Extensions layered on top of Phase 1:
 
   1. Feature selection (1 pt):  L1 logistic regression (SelectFromModel) in front of the GB pipeline.
   2. Stacking (1 pt):           Phase 1 Random Forest + Phase 1 Gradient Boosting + logistic
