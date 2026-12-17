@@ -4,7 +4,7 @@
 
 ## 1. Overview
 
-Phase 1 built a preprocessing pipeline, a Gradient Boosting (GB) baseline, and a Random Forest written from scratch, all predicting `at_risk = 1 if G3 < 10`. Phase 2 extends that work on the **full UCI student-mat dataset (395 rows)**, as the instructions require. It adds four extensions worth **7 scope points** in total, which is the 7 required for a pair project:
+Phase 1 built a preprocessing pipeline, a Gradient Boosting (GB) baseline, and a Random Forest written from scratch, all predicting `at_risk = 1 if G3 < 10`. Phase 2 extends that work on the **full UCI student-mat dataset (395 rows)**, as the instructions require.
 
 | Scope item | Points | Section |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ Code: `student_project/phase2.py` (extensions and experiment driver), `student_p
 - **Hyperparameters:** any tuning (feature-selection strength, neural-network regularization) uses 3-fold CV on the training split only. The test split is never used for choosing settings.
 - **Baselines:** a majority-class dummy classifier, the Phase 1 GB pipeline, and the Phase 1 scratch Random Forest (25 trees, max depth 5).
 
-## 3. Feature selection (1 pt)
+## 3. Feature selection
 
 **Method.** An embedded selector sits between imputation and the GB classifier. L1-regularized logistic regression is fit on the training split, and `SelectFromModel` keeps features whose coefficients are above the mean absolute coefficient. The L1 strength C is chosen from {0.1, 0.3, 1, 3} by 3-fold CV on the training split. L1 shrinks uninformative coefficients to exactly zero, so this is a standard embedded method (Tibshirani, 1996; Guyon & Elisseeff, 2003).
 
@@ -37,7 +37,7 @@ Code: `student_project/phase2.py` (extensions and experiment driver), `student_p
 
 **Interpretation.** The effect is mixed. F1 is better on 3 of 5 splits (42, 44, 45) and worse on 2 (43, 46), with the same mean. AUC is worse on all 5 splits, so the ranking quality of the model drops when features are removed. The likely cause is that some predictive signal in the one-hot and grade-adjacent features is lost, and the 395-row dataset is too small to tell which features are safe to drop. We counted this as a **partial success**: an effect with debatable value, not a clear improvement.
 
-## 4. Stacking (1 pt)
+## 4. Stacking
 
 **Method.** Stacked generalization (Wolpert, 1992) with three base models: the Phase 1 scratch Random Forest, the Phase 1 GB pipeline, and logistic regression. Their out-of-fold probabilities on the training split (5-fold CV) form a 3-column matrix. A logistic-regression meta-learner is trained on that matrix. Each base model is then refit on the full training split for test-time prediction.
 
@@ -49,9 +49,9 @@ Code: `student_project/phase2.py` (extensions and experiment driver), `student_p
 | Phase 1 GB | 0.415 ± 0.042 | 0.668 ± 0.026 |
 | Stacking | 0.347 ± 0.049 | 0.713 ± 0.036 |
 
-**Interpretation.** Stacking gives the highest mean ROC-AUC, 0.713 against 0.706 for the best single model. The gain is small and within one standard deviation, and it is not consistent across splits: stacking beats the scratch RF on 3 of 5 splits by AUC (seeds 43, 45, 46) and loses on 2. Its F1 is clearly lower than either base model, which suggests that the default 0.5 decision threshold may not be the best operating point for the meta-learner on this small, imbalanced dataset. This result alone does not establish probability miscalibration. We counted stacking as a **partial success**.
+**Interpretation.** Stacking gives the highest mean ROC-AUC, 0.713 against 0.706 for the best single model. The gain is small and within one standard deviation, and it is not consistent across splits: stacking beats the scratch RF on 3 of 5 splits by AUC (seeds 43, 45, 46) and loses on 2. Its F1 is clearly lower than either base model, which suggests that the default 0.5 decision threshold may not be the best operating point for the meta-learner on this small, imbalanced dataset. This result alone does not establish probability miscalibration.
 
-## 5. Online learning (2 pts)
+## 5. Online learning
 
 **Method.** We simulate data arriving over time. For each seed, a random 40% of the training split is the base set, available at time 0. The remaining 60% is split into four batches that arrive one at a time. Three strategies are compared on the same fixed test split:
 
@@ -71,7 +71,7 @@ Code: `student_project/phase2.py` (extensions and experiment driver), `student_p
 
 **Interpretation.** This is the clearest positive result in Phase 2. Once new data arrives, the online model's AUC rises steadily from 0.599 to 0.647, while the frozen model stays flat. Updating therefore has a real, recognizable effect on ranking quality. Online F1 is noisy from step to step, because SGD with a fixed 0.5 threshold is sensitive to the most recent batch. The retrain baseline is still better (AUC 0.669 at the end), which is expected: it refits the whole model each time, at higher compute cost. The value of online learning here is that it closes most of the gap to retraining with a single cheap update per batch.
 
-## 6. Neural network (3 pts)
+## 6. Neural network
 
 **Method.** A multilayer perceptron (one hidden layer of 16 units, ReLU activation, L-BFGS solver, which suits small tabular data), trained on the same features as the other models. Its L2 penalty alpha is chosen from {0.01, 0.1, 1, 3} by 3-fold CV on the training split, scored by ROC-AUC. The rubric allows "some other model" for this item; we chose an MLP because it is a simple neural network that fits tabular data, and an RNN or transformer would be a poor match for 40 static features.
 
